@@ -5,7 +5,7 @@ edition = "2024"
 authors = ["<aijungeum.com><aijungeum@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/aijungeum/aesa-plasma-taegeuk-zeromul"
-description = ""
+description = "Taegeuk Zero-MUL 4,608-Element AESA Radar & Active Plasma Stealth SoC"
 
 [profile.release]
 opt-level = 3
