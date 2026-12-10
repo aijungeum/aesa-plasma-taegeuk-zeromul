@@ -1,0 +1,6 @@
+.DS_Store
+*.txt 
+
+target/
+obj_dir/
+__pycache__/
