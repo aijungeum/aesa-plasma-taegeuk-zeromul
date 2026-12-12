@@ -2,6 +2,9 @@
 // File        : taegeuk_aesa_64pe_top.sv
 // Description : Top-Level 64-PE Multi-Mode Zero-MUL AESA Radar & Plasma RF Core
 //               - Exact 7-Clock (14 ns @ 500 MHz) Synchronized Pipeline Latency
+//               - Dual-Path Safety & Causality:
+//                   * Physical RF Gate (`lpi_tx_en`): 1-Clock Real-Time Interlock
+//                   * Packet Flags (`safety_envelope_pass`): 7-Clock Causal Alignment
 //               - Mode 00: 4,608-Element Spatial Beamforming & LPI Gating
 //               - Mode 01: Wideband Ternary Complementary Pulse Compression
 //               - Mode 10: 72-Pulse Zero-MUL Doppler Filter Bank (MTD)
@@ -59,6 +62,8 @@ module taegeuk_aesa_64pe_top #(
 );
 
     logic        [ 7:0] pipe_valid;
+    logic        [ 5:0] pipe_pass_sr;
+    logic        [ 5:0] pipe_edge_sr;
     logic signed [15:0] pe_partial_sum  [NUM_PES];
     logic signed [23:0] pe_rd_mti_wire  [NUM_PES];
     logic        [71:0] pe_tx_en_wire   [NUM_PES];
@@ -68,6 +73,11 @@ module taegeuk_aesa_64pe_top #(
     logic signed [19:0] tree_lvl1       [   0:15];
     logic signed [23:0] tree_lvl2       [    0:3];
     logic signed [31:0] tree_lvl3_sum;
+
+    // Mode 01/10/11 시공간 좌표 통일용 파이프라인 레지스터 (Cycles 4 ~ 6)
+    logic signed [23:0] mti_pipe_s4     [NUM_PES];
+    logic signed [23:0] mti_pipe_s5     [NUM_PES];
+    logic signed [23:0] mti_pipe_s6     [NUM_PES];
 
     // -------------------------------------------------------------------------
     // [블록 1] STAP 2.25(9/4) 바닥 경계 동역학 안전 포락선 및 클러터 필터
@@ -126,11 +136,13 @@ module taegeuk_aesa_64pe_top #(
     endgenerate
 
     // -------------------------------------------------------------------------
-    // [블록 3] 64-PE 4단 파이프라인 트리 가산기 & 2.25 Zero-MUL CFAR 판별기 (Cycles 4 ~ 7)
+    // [블록 3] 64-PE 4단 트리 가산기 & 전 모드 7-클럭 시공간 동기화 엔진 (Cycles 4 ~ 7)
     // -------------------------------------------------------------------------
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n || zeroize_trig) begin
             pipe_valid           <= 8'd0;
+            pipe_pass_sr         <= 6'd0;
+            pipe_edge_sr         <= 6'd0;
             valid_out            <= 1'b0;
             tree_lvl3_sum        <= 32'sd0;
             array_beam_sum       <= 32'sd0;
@@ -140,15 +152,20 @@ module taegeuk_aesa_64pe_top #(
             for (int k = 0; k < 16; k++) tree_lvl1[k] <= 20'sd0;
             for (int k = 0; k < 4; k++) tree_lvl2[k] <= 24'sd0;
             for (int p = 0; p < NUM_PES; p++) begin
+                mti_pipe_s4[p]   <= 24'sd0;
+                mti_pipe_s5[p]   <= 24'sd0;
+                mti_pipe_s6[p]   <= 24'sd0;
                 pe_rd_mti_bus[p] <= 24'sd0;
                 lpi_tx_en[p]     <= 72'd0;
                 lpi_phase_inv[p] <= 72'd0;
             end
         end else begin
-            // 유효 신호 시프트 레지스터 (Cycle 1 -> pipe_valid[0], ..., Cycle 6 -> pipe_valid[5])
-            pipe_valid <= {pipe_valid[6:0], valid_in};
+            // valid_in=1일 때만 안전 상태 진입, valid_in=0일 때는 Fail-Safe(0) 시프트
+            pipe_valid   <= {pipe_valid[6:0], valid_in};
+            pipe_pass_sr <= {pipe_pass_sr[4:0], (valid_in && pass_comb)};
+            pipe_edge_sr <= {pipe_edge_sr[4:0], (valid_in && edge_comb)};
 
-            // Cycle 4: 64-PE 부분합 -> 16개 중간 노드 합산
+            // Cycle 4: Mode 00 트리 1단
             for (int g = 0; g < 16; g++) begin
                 tree_lvl1[g] <= {{4{pe_partial_sum[g*4][15]}},   pe_partial_sum[g*4]}
                               + {{4{pe_partial_sum[g*4+1][15]}}, pe_partial_sum[g*4+1]}
@@ -156,7 +173,7 @@ module taegeuk_aesa_64pe_top #(
                               + {{4{pe_partial_sum[g*4+3][15]}}, pe_partial_sum[g*4+3]};
             end
 
-            // Cycle 5: 16개 중간 노드 -> 4개 그룹 합산
+            // Cycle 5: Mode 00 트리 2단
             for (int g = 0; g < 4; g++) begin
                 tree_lvl2[g] <= {{4{tree_lvl1[g*4][19]}},   tree_lvl1[g*4]}
                               + {{4{tree_lvl1[g*4+1][19]}}, tree_lvl1[g*4+1]}
@@ -164,30 +181,35 @@ module taegeuk_aesa_64pe_top #(
                               + {{4{tree_lvl1[g*4+3][19]}}, tree_lvl1[g*4+3]};
             end
 
-            // Cycle 6: 4개 그룹 -> 단일 32-bit 최종 합산 레지스터
+            // Cycle 6: Mode 00 트리 3단
             tree_lvl3_sum <= {{8{tree_lvl2[0][23]}}, tree_lvl2[0]}
                            + {{8{tree_lvl2[1][23]}}, tree_lvl2[1]}
                            + {{8{tree_lvl2[2][23]}}, tree_lvl2[2]}
                            + {{8{tree_lvl2[3][23]}}, tree_lvl2[3]};
 
-            // Cycle 7: 최종 출력 인터페이스 레지스터 (데이터와 valid_out 정확히 7클럭째 동시 출력)
-            array_beam_sum       <= tree_lvl3_sum;
-            valid_out            <= pipe_valid[5];
-            safety_envelope_pass <= pass_comb;
-            edge_active_zone     <= edge_comb;
+            // Cycle 7: 전 모드 통합 출력 인터페이스 (파이프라인 스톨 없는 무손실 500 MHz 수렴)
+            array_beam_sum <= tree_lvl3_sum;
+            valid_out <= pipe_valid[5];
+            safety_envelope_pass <= pipe_pass_sr[5];
+            edge_active_zone <= pipe_edge_sr[5];
 
             for (int p = 0; p < NUM_PES; p++) begin
                 logic [23:0] abs_rd_val;
                 logic [26:0] thresh_9_4;
 
-                pe_rd_mti_bus[p] <= pe_rd_mti_wire[p];
+                mti_pipe_s4[p]   <= pe_rd_mti_wire[p];
+                mti_pipe_s5[p]   <= mti_pipe_s4[p];
+                mti_pipe_s6[p]   <= mti_pipe_s5[p];
+                pe_rd_mti_bus[p] <= mti_pipe_s6[p];
+
+                // [물리 불변 계층] 실시간 1클럭(2 ns) 즉각 차단 유지
                 lpi_tx_en[p]     <= pass_comb ? pe_tx_en_wire[p] : 72'd0;
                 lpi_phase_inv[p] <= pe_phase_wire[p];
 
-                // 64채널 병렬 2.25(9/4) Zero-MUL OS-CFAR 표적 포착 판별기
-                abs_rd_val = pe_rd_mti_wire[p][23] ? (-pe_rd_mti_wire[p]) : pe_rd_mti_wire[p];
+                // [정보 관측 계층] 정렬된 데이터(mti_pipe_s6)와 정렬된 안전 상태(pipe_pass_sr[5]) 결합
+                abs_rd_val = mti_pipe_s6[p][23] ? (-mti_pipe_s6[p]) : mti_pipe_s6[p];
                 thresh_9_4 = (({3'd0, cfar_noise_est[p]} << 3) + {3'd0, cfar_noise_est[p]}) >> 2;
-                cfar_det_flags[p] <= ({3'd0, abs_rd_val} > thresh_9_4) && pass_comb;
+                cfar_det_flags[p] <= ({3'd0, abs_rd_val} > thresh_9_4) && pipe_pass_sr[5];
             end
         end
     end

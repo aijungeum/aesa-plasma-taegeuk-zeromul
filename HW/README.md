@@ -9,6 +9,7 @@ rm -rf obj_dir && verilator --binary -j 0 --top-module tb_taegeuk_aesa_64pe \
 
 
 
+
 2) 512-bit AXI4-Stream 래퍼 검증
 // SoC 인터페이스 검증: AXI4-Stream Wrapper 실행 명령어
 rm -rf obj_dir && verilator --binary -j 0 --top-module tb_taegeuk_aesa_axis_wrapper \

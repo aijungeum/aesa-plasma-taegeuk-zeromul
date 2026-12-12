@@ -28,7 +28,7 @@ module tb_taegeuk_aesa_axis_wrapper;
     logic [ 31:0] ctrl_dist_sq;
     logic [ 31:0] ctrl_r_floor_sq;
     logic [119:0] base_session_key;
-    logic [ 71:0] ctrl_fault_masks     [NUM_PES];
+    logic [ 71:0] ctrl_fault_masks       [NUM_PES];
 
     // AXI4-Stream Slave (입력)
     logic [511:0] s_axis_tdata;
@@ -43,8 +43,8 @@ module tb_taegeuk_aesa_axis_wrapper;
     logic         m_axis_tready;
 
     // RF T/R 하드웨어 출력
-    logic [ 71:0] rf_lpi_tx_en         [NUM_PES];
-    logic [ 71:0] rf_lpi_phase_inv     [NUM_PES];
+    logic [ 71:0] rf_lpi_tx_en           [NUM_PES];
+    logic [ 71:0] rf_lpi_phase_inv       [NUM_PES];
 
     // 500 MHz 클럭 생성 (주기 2ns)
     initial aclk = 1'b0;
@@ -162,8 +162,7 @@ module tb_taegeuk_aesa_axis_wrapper;
         send_64_tiles_axis(base_session_key);
 
         wait (m_axis_tvalid == 1'b1);
-        @(posedge aclk);
-        #0.1;
+        #0.1;  // 핸드셰이크가 일어나는 현재 클럭 주기 내에서 샘플링
         rx_sum_pos = signed'(m_axis_tdata[31:0]);
         $display("  1) AXI-Stream 16-Beat 적재 & 빔 합산(rho=+1) : %0d (기대값: +4608)",
                  rx_sum_pos);
@@ -186,7 +185,7 @@ module tb_taegeuk_aesa_axis_wrapper;
         $display(
             "  5) 정방향 + 역위상 중첩 잔류 에너지 합      : %0d (완전 상쇄 검증)",
             rx_sum_pos + tx_sum_neg);
-        ctrl_cancel_mode_rho = 1'b0;
+        ctrl_cancel_mode_rho   = 1'b0;
 
         // [테스트 3] DRFM 기만 재밍 차단용 펄스 간 극성 민첩성(pulse_agility_pol=1) 검증
         ctrl_pulse_agility_pol = 1'b1;

@@ -7,7 +7,7 @@
 * **저장소:** https://github.com/aijungeum/aesa-plasma-taegeuk-zeromul
 * **작성일:** 2026년 12월 10일
 
-* **Papers:** [한국어 논문](./PAPER_KO.md) 
+* **Papers:** [한국어 논문](./PAPER_KO.md) | [English Paper](./PAPER_EN.md)
 
 ---
 
@@ -19,16 +19,13 @@
 
 ### 5가지 핵심 혁신
 
-> 아래 5가지 혁신은 선행 연구에서 정립한 **태극 이중 진법($16^4 \times 3^3$: 4위상팔 공간 축 × 균형 3진 시간 축)과 2.25(9/4) 바닥 경계 동역학**의 수학적 원리를 레이더·전자전·플라스마 제어 아키텍처로 확장·적용하여 도출되었습니다.
+> 아래 5가지 혁신은 선행 연구에서 정립한 **태극 이중 진법(16⁴ × 3³: 4위상팔 공간 축 × 균형 3진 시간 축)과 2.25(9/4) 바닥 경계 동역학**의 수학적 원리를 레이더·전자전·플라스마 제어 아키텍처로 확장·적용하여 도출되었습니다.
 
 1. **발열·소비전력 최대 65.04% 감축 (`Trit = 0` 하드웨어 전력 게이팅):** 외곽 소자에 `0`을 할당해 T/R 모듈의 GaN 전력 증폭기 전원 자체를 물리적으로 차단(`lpi_tx_en = 0`), 해상도는 유지하면서 발열과 피탐지(LPI) 노출을 대폭 줄였습니다.
 2. **2 ns(1클럭) 초고속 재밍 상쇄 & DRFM 기만 완전 무력화:** 행렬 재계산 없이 하드웨어 1비트 제어(`cancel_mode_rho`, `pulse_agility_pol`)만으로 4,608소자 전체 위상을 1클럭 만에 반전시켜 단일 재머 **74.23 dB** 딥 널링과 DRFM 기만 표적 **+124.07 dB** 완전 소거를 달성했습니다.
-3. **DSP 곱셈기 0개로 전 레이더 신호처리 통합 (7-클럭 파이프라인):** 500 MHz 기준 단 14 ns(7클럭) 만에 0-클럭 인라인 복호화, 공간 빔포밍, 64칩 골레이 상보 펄스 압축, 3-펄스 MTI 클러터 소거(214.2 dB), 72채널 복소 도플러(MTD), 2.25 OS-CFAR 탐지를 단일 PE 코어에서 완결합니다.
+3. **DSP 곱셈기 0개로 전 레이더 신호처리 통합 (전 모드 단일 7-클럭 수렴):** 500 MHz 기준 모드 전환 파이프라인 스톨 없이 단 **14 ns(7클럭)** 만에 0-클럭 인라인 복호화, 공간 빔포밍(Mode 00), 64칩 골레이 상보 펄스 압축(Mode 01), 72채널 복소 도플러 MTD(Mode 10), 3-펄스 MTI 클러터 소거(214.2 dB) 및 2.25 OS-CFAR 탐지(Mode 11)를 단일 시공간 좌표계로 완결합니다.
 4. **재구성 가능 플라스마 안테나 & 능동 스텔스:** 전기를 끄면 전파가 그대로 통과하는 **하얀 도자기 계열(알루미나·질화붕소)의 세라믹 유전체 튜브** 내부에 가스를 봉입한 가변형 플라스마 셀을 적용했습니다. 점화·소등(개구면 투명화 54.45%) 및 역위상 방전을 결합해 거울처럼 전파를 반사하는 기존 금속 AESA 대비 **동적 RCS -43.33 dBsm 감축**과 **79.87 dB 일방향 전자기 윈도우 격리도**를 입증했습니다.
-5. **실리콘 레벨 물리적 안전 & 자가 치유(Self-Healing):** 5% 소자 고장(218개 파손)과 ±15° 플라스마 난류 위상 지터 속에서도 고장 소자를 하드웨어 마스크로 우회 격리해 43.45 dB 딥 널을 유지(`hw_impairment.rs`, `taegeuk_aesa_pe.sv::tr_fault_mask`)하며, 아군 근접(2.25 바닥 경계 침범) 시 0 W 즉시 차단(`array_top.rs`, `taegeuk_aesa_64pe_top.sv::pass_comb`), 피격 시 1클럭 전 레지스터 물리 소거(`taegeuk_aesa_*.sv::zeroize_trig`)를 수행합니다.
-
-
-
+5. **물리·정보 이원화 안전 인터록 & 자가 치유(Self-Healing):** 아군 근접(2.25 바닥 경계 침범) 시 **물리 RF 게이트(`lpi_tx_en`)는 1클럭(2 ns) 만에 0 W로 즉각 차단하면서도, 출력 패킷 헤더(`safety_envelope_pass`, `edge_active_zone`, `tlast`)는 6단 시프트 레지스터를 통해 7클럭(14 ns) 인과율 정렬을 100% 보존**합니다. 또한 5% 소자 고장(218개 파손)과 ±15° 플라스마 난류 위상 지터 속에서도 43.45 dB 딥 널을 유지하며, 피격 시 1클럭 전 레지스터 물리 소거(`zeroize_trig`)를 수행합니다.
 
 ---
 
@@ -46,14 +43,13 @@
 ================================================================================
  [HW 계층: SystemVerilog 64-PE Zero-MUL SoC @ 500 MHz (DSP 슬라이스 0개)]
   ├─ [Cycle 1~3] 3단 파이프라인 PE: 0-클럭 역확산 + CSD 디코더 + 결함 격리 + 72트릿 합산
-  ├─ [Cycle 4~7] 4단 트리 가산기(64→16→4→1) + 64ch 2.25 OS-CFAR (`valid_out` 동기)
-  ├─ [HW 직결 핀] `cancel_mode_rho` / `pulse_agility_pol` -> 1클럭(2 ns) 위상 반전
-  ├─ [HW 인터록] 2.25(9/4) 바닥 경계 비교기 -> 침범 즉시 4,608소자 0 W 물리 차단
-  └─ [HW 보안] `ctrl_zeroize_trig` -> 1클럭(2 ns) 내 전 레지스터·세션키 물리 소거
+  ├─ [Cycle 4~7] 4단 트리 가산기 + 3단 MTI/CFAR 정렬 (`mti_pipe_s4~s6`, `pipe_pass_sr`)
+  │               => Mode 00~11 전 모드 & 안전 헤더(`pass`, `edge`) 단일 7클럭(14 ns) 수렴
+  ├─ [물리 계층] `cancel_mode_rho` / `pulse_agility_pol` -> 1클럭(2 ns) 위상 반전
+  ├─ [물리 계층] 2.25(9/4) 바닥 경계 비교기 -> 침범 즉시 1클럭(2 ns) 4,608소자 0 W 차단
+  └─ [보안 계층] `ctrl_zeroize_trig` -> 1클럭(2 ns) 내 전 레지스터·세션키 물리 소거
 ================================================================================
 ```
-
----
 
 ## 주요 실측 벤치마크 결과
 
@@ -72,11 +68,13 @@
 
 | 검증 항목 | 동작 조건 및 제어 모드 | 기대값 | RTL 실측값 | 비고 |
 | :--- | :--- | :---: | :---: | :--- |
-| **공간 빔포밍 & 역위상 상쇄** | Mode 00 (`rho = +1` / `rho = -1`) | `+4608 / -4608` | `4608 / -4608` | 정확히 **7클럭(14 ns)** 완료, 잔류 합 0 |
-| **DRFM 극성 반전 & 펄스압축** | Mode 01 (`pulse_agility_pol` 0 ↔ 1) | `+720 / -720` | `720 / -720` | PE **3클럭(6 ns)** 완료, DSP 0개 |
-| **3-펄스 MTI & 2.25 OS-CFAR** | Mode 11 (정지 클러터 vs 이동 표적) | `0 / 150, 2'b10` | `0 / 150, 2'b10` | 클러터 완전 소거 및 표적 자동 포착 |
+| **공간 빔포밍 & 역위상 상쇄** | Mode 00 (`rho = +1` / `rho = -1`) | `+4608 / -4608` | `4608 / -4608` | 단일 **7클럭(14 ns)** 완료, 잔류 합 0 |
+| **DRFM 극성 반전 & 펄스압축** | Mode 01 (`pulse_agility_pol` 0 ↔ 1) | `+720 / -720` | `720 / -720` | 단일 **7클럭(14 ns)** 통일 수렴, DSP 0개 |
+| **3-펄스 MTI & 2.25 OS-CFAR** | Mode 11 (정지 클러터 vs 이동 표적) | `0 / 150, 2'b10` | `0 / 150, 2'b10` | 단일 **7클럭(14 ns)** 클러터 소거 및 표적 포착 |
+| **시공간 인과율 이원화 정렬** | Cycle 1 안전 진입 → Cycle 2 경계 침범 | RF `0x0` / 헤더 `1, 1` | `0x0` / `1, 1` | **물리 2 ns 즉시 차단 & 패킷 14 ns 인과율 정렬** |
 | **T/R 고장 자가 치유 격리** | PE[0] 8소자 고장 마스크(`0xFF`) 주입 | `+4600, 0x00` | `4600, 0x00` | 고장 소자 하드웨어 우회 격리 |
 | **2.25 바닥 경계 & Zeroize** | 경계 침범(`4000 < 6400`) & `zeroize_trig` | `pass=0, 0x0` | `pass=0, 0x0` | **1클럭(2 ns)** 0 W 차단 및 전 레지스터 소거 |
+| **AXI4-Stream 16-Beat 스트리밍** | 512-bit AXI4-Stream Wrapper 전체 시나리오 | `tlast=1, pass=1, edge=1` | `1, 1, 1` | 16클럭 적재 + 7클럭 동기 핸드셰이크 100% PASS |
 
 ---
 
@@ -91,17 +89,20 @@ cargo run --release
 ```
 
 ### 2. Verilator 하드웨어 RTL 시뮬레이션 실행
-Verilator 5.0 이상이 설치된 환경에서 64-PE 코어 및 AXI4-Stream 래퍼를 검증할 수 있습니다.
+Verilator 5.0 이상이 설치된 환경에서 64-PE 코어(13개 시나리오) 및 AXI4-Stream 래퍼(9개 시나리오)를 검증할 수 있습니다.
 ```bash
 # 1) 최상위 64-PE 다중 모드 코어 검증
-verilator --binary --timing -Wall -Wno-fatal \
-  HW/taegeuk_aesa_pe.sv HW/taegeuk_aesa_64pe_top.sv HW/tb_taegeuk_aesa_64pe.sv \
-  --top-module tb_taegeuk_aesa_64pe && ./obj_dir/Vtb_taegeuk_aesa_64pe
+rm -rf obj_dir && verilator --binary -j 0 --top-module tb_taegeuk_aesa_64pe \
+  HW/taegeuk_aesa_pe.sv \
+  HW/taegeuk_aesa_64pe_top.sv \
+  HW/tb_taegeuk_aesa_64pe.sv && ./obj_dir/Vtb_taegeuk_aesa_64pe
 
 # 2) 512-bit AXI4-Stream 래퍼 검증
-verilator --binary --timing -Wall -Wno-fatal \
-  HW/taegeuk_aesa_pe.sv HW/taegeuk_aesa_64pe_top.sv HW/taegeuk_aesa_axis_wrapper.sv HW/tb_taegeuk_aesa_axis_wrapper.sv \
-  --top-module tb_taegeuk_aesa_axis_wrapper && ./obj_dir/Vtb_taegeuk_aesa_axis_wrapper
+rm -rf obj_dir && verilator --binary -j 0 --top-module tb_taegeuk_aesa_axis_wrapper \
+  HW/taegeuk_aesa_pe.sv \
+  HW/taegeuk_aesa_64pe_top.sv \
+  HW/taegeuk_aesa_axis_wrapper.sv \
+  HW/tb_taegeuk_aesa_axis_wrapper.sv && ./obj_dir/Vtb_taegeuk_aesa_axis_wrapper
 ```
 
 ---
@@ -110,9 +111,9 @@ verilator --binary --timing -Wall -Wno-fatal \
 1. **태극 이중 진법(16⁴ × 3³) 위상 수렴과 2.25(9/4) 지수 바닥 경계에 관한 연구** (`riemann-kyg-aje-4d`, 2026.11.29)
 2. **비트코인 양자내성 전환을 위한 비대칭 방어형 512비트 상수 시간 스펀지 해시(Taegeuk Dual-Radix Sponge)** (`bitcoin-pqc-taegeuk-aje`, 2026.12.04)
 3. **암호화-추론 일체형 완전 무곱셈(Zero-MUL) 1.58비트 AI 가속기 및 64-PE 보안 SoC 아키텍처 연구** (`llm-zeromul-taegeuk-aje`, 2026.12.08)
-4. "태극 이중 진법(16⁴ × 3³)과 2.25(9/4) 경계 동역학 기반의 컨피덴셜 유전체 분석 및 다중 타겟 De Novo 신약 역설계 엔진 연구", AiJungEum Research, 2026년 12월 8일.
-
+4. **태극 이중 진법(16⁴ × 3³)과 2.25(9/4) 경계 동역학 기반의 컨피덴셜 유전체 분석 및 다중 타겟 De Novo 신약 역설계 엔진 연구** (`genomics-taegeuk-zeromul`, 2026.12.08)
 
 ## License
 Source code is licensed under the MIT License.
+
 

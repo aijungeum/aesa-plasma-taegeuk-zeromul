@@ -1,5 +1,5 @@
 use crate::codec::TRITS_PER_TILE;
-use crate::pe_core::{run_aesa_pe, run_aesa_pe_multimode, PeOpMode};
+use crate::pe_core::{PeOpMode, run_aesa_pe_multimode};
 
 pub const NUM_PES: usize = 64;
 pub const TOTAL_ELEMENTS: usize = NUM_PES * TRITS_PER_TILE; // 4,608 T/R 소자

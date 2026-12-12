@@ -1,4 +1,4 @@
-use crate::codec::{decode_base27_digits, decrypt_4arm_120, unpack_15bit_csd, TRITS_PER_TILE};
+use crate::codec::{TRITS_PER_TILE, decode_base27_digits, decrypt_4arm_120, unpack_15bit_csd};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PeOpMode {
@@ -30,7 +30,7 @@ pub fn run_aesa_pe(
         session_key,
         steering_weights,
         &[0i16; TRITS_PER_TILE],
-        [0i64; 3], // <-- 35번째 줄을 이렇게 수정
+        [0i64; 3],
         PeOpMode::Beamforming,
         cancel_mode_rho,
         false,

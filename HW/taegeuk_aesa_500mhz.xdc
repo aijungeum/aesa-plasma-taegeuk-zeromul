@@ -12,8 +12,11 @@ set_clock_uncertainty -setup 0.080 [get_clocks sys_clk_500m]
 set_clock_uncertainty -hold  0.030 [get_clocks sys_clk_500m]
 
 # 3. AXI4-Stream 입출력 I/O 지연 제약 (내부 SoC / NoC 연결 기준)
-set_input_delay  -clock [get_clocks sys_clk_500m] -max 0.450 [get_ports {s_axis_* ctrl_* base_session_key*}]
-set_input_delay  -clock [get_clocks sys_clk_500m] -min 0.100 [get_ports {s_axis_* ctrl_* base_session_key*}]
+set_input_delay  -clock [get_ports {s_axis_tdata s_axis_tvalid s_axis_tlast ctrl_* base_session_key*}]
+set_input_delay  -clock [get_ports {m_axis_tdata m_axis_tvalid m_axis_tlast rf_lpi_*}]
+
+set_input_delay  -clock [get_ports m_axis_tready]
+set_input_delay  -clock [get_ports s_axis_tready]
 
 set_output_delay -clock [get_clocks sys_clk_500m] -max 0.450 [get_ports {m_axis_* rf_lpi_*}]
 set_output_delay -clock [get_clocks sys_clk_500m] -min 0.100 [get_ports {m_axis_* rf_lpi_*}]
